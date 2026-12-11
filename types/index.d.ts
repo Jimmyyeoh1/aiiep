@@ -1,5 +1,3 @@
-/* eslint-disable no-unused-vars */
-
 // ====== USER PARAMS
 declare type CreateUserParams = {
     clerkId: string;
@@ -32,8 +30,6 @@ declare type CreateUserParams = {
       prompt: string | undefined;
       color: string | undefined;
     };
-    userId: string;
-    path: string;
   };
   
   declare type UpdateImageParams = {
@@ -51,8 +47,6 @@ declare type CreateUserParams = {
       prompt: string | undefined;
       color: string | undefined;
     };
-    userId: string;
-    path: string;
   };
   
   declare type Transformations = {
@@ -74,18 +68,6 @@ declare type CreateUserParams = {
   // ====== TRANSACTION PARAMS
   declare type CheckoutTransactionParams = {
     plan: string;
-    credits: number;
-    amount: number;
-    buyerId: string;
-  };
-  
-  declare type CreateTransactionParams = {
-    stripeId: string;
-    amount: number;
-    credits: number;
-    plan: string;
-    buyerId: string;
-    createdAt: Date;
   };
   
   declare type TransformationTypeKey =
@@ -114,13 +96,12 @@ declare type CreateUserParams = {
   };
   
   declare type SearchParamProps = {
-    params: { id: string; type: TransformationTypeKey };
-    searchParams: { [key: string]: string | string[] | undefined };
+    params: Promise<{ id: string; type: TransformationTypeKey }>;
+    searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
   };
   
   declare type TransformationFormProps = {
     action: "Add" | "Update";
-    userId: string;
     type: TransformationTypeKey;
     creditBalance: number;
     data?: IImage | null;
@@ -135,4 +116,5 @@ declare type CreateUserParams = {
     isTransforming: boolean;
     hasDownload?: boolean;
     setIsTransforming?: React.Dispatch<React.SetStateAction<boolean>>;
+    onTransformationSuccess?: (successful: boolean) => void;
   };

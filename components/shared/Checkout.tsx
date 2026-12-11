@@ -10,14 +10,8 @@ import { Button } from "../ui/button";
 
 const Checkout = ({
   plan,
-  amount,
-  credits,
-  buyerId,
 }: {
   plan: string;
-  amount: number;
-  credits: number;
-  buyerId: string;
 }) => {
   const { toast } = useToast();
 
@@ -45,17 +39,10 @@ const Checkout = ({
         className: "error-toast",
       });
     }
-  }, []);
+  }, [toast]);
 
   const onCheckout = async () => {
-    const transaction = {
-      plan,
-      amount,
-      credits,
-      buyerId,
-    };
-
-    await checkoutCredits(transaction);
+    await checkoutCredits({ plan });
   };
 
   return (

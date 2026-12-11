@@ -1,11 +1,10 @@
-/* eslint-disable camelcase */
 import { clerkClient } from '@clerk/clerk-sdk-node';
 import { WebhookEvent } from "@clerk/nextjs/server";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { Webhook } from "svix";
 
-import { createUser, deleteUser, updateUser } from "@/lib/actions/user.actions";
+import { createClerkUser, deleteClerkUser, updateClerkUser } from "@/lib/services/clerk-users";
 
 export async function POST(req: Request) {
   // You can find this in the Clerk Dashboard -> Webhooks -> choose the webhook
@@ -18,7 +17,7 @@ export async function POST(req: Request) {
   }
 
   // Get the headers
-  const headerPayload = headers();
+  const headerPayload = await headers();
   const svix_id = headerPayload.get("svix-id");
   const svix_timestamp = headerPayload.get("svix-timestamp");
   const svix_signature = headerPayload.get("svix-signature");
@@ -70,7 +69,7 @@ export async function POST(req: Request) {
       photo: image_url,
     };
 
-    const newUser = await createUser(user);
+    const newUser = await createClerkUser(user);
 
     // Set public metadata
     if (newUser) {
@@ -95,7 +94,7 @@ export async function POST(req: Request) {
       photo: image_url,
     };
 
-    const updatedUser = await updateUser(id, user);
+    const updatedUser = await updateClerkUser(id, user);
 
     return NextResponse.json({ message: "OK", user: updatedUser });
   }
@@ -104,7 +103,7 @@ export async function POST(req: Request) {
   if (eventType === "user.deleted") {
     const { id } = evt.data;
 
-    const deletedUser = await deleteUser(id!);
+    const deletedUser = await deleteClerkUser(id!);
 
     return NextResponse.json({ message: "OK", user: deletedUser });
   }

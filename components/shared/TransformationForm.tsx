@@ -24,15 +24,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { useEffect, useState, useTransition } from "react"
+import { useRef, useState } from "react"
 import { AspectRatioKey, debounce, deepMergeObjects } from "@/lib/utils"
-import { updateCredits } from "@/lib/actions/user.actions"
+import { chargeTransformationCredit } from "@/lib/actions/user.actions"
 import MediaUploader from "./MediaUploader"
 import TransformedImage from "./TransformedImage"
 import { getCldImageUrl } from "next-cloudinary"
 import { addImage, updateImage } from "@/lib/actions/image.actions"
 import { useRouter } from "next/navigation"
 import { InsufficientCreditsModal } from "./InsufficientCreditsModal"
+import { useToast } from "@/hooks/use-toast"
 
  
 export const formSchema = z.object({
@@ -43,15 +44,19 @@ export const formSchema = z.object({
    publicId: z.string(),
 })
 
-const TransformationForm = ({action,  data = null, userId, type, creditBalance, config = null }: TransformationFormProps) => {
+const TransformationForm = ({action,  data = null, type, creditBalance, config = null }: TransformationFormProps) => {
 
   const transformationType = transformationTypes[type];
   const [image, setImage] = useState(data);
-  const [newTransformation, setNewTransformation] = useState<Transformations | null>(null);
+  const [newTransformation, setNewTransformation] = useState<Transformations | null>(
+    config ?? (data && (type === 'restore' || type === 'removeBackground') ? transformationType.config : null)
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isTransforming, setIsTransforming] = useState(false);
   const [transformationConfig, setTransformationConfig] = useState(config)
-  const [isPending, startTransition] = useTransition()
+  const [remainingCredits, setRemainingCredits] = useState(creditBalance)
+  const transformedLoadHandled = useRef(false)
+  const { toast } = useToast()
   const router = useRouter()
 
 
@@ -101,8 +106,6 @@ const TransformationForm = ({action,  data = null, userId, type, creditBalance, 
         try {
           const newImage = await addImage({
             image: imageData,
-            userId,
-            path: '/'
           })
 
           if(newImage){
@@ -122,9 +125,7 @@ const TransformationForm = ({action,  data = null, userId, type, creditBalance, 
             image: {
               ...imageData,
               _id: data._id
-            },
-            userId,
-            path: `/transformations/${data._id}`
+            }
           })
 
           if(updatedImage){
@@ -170,7 +171,9 @@ const TransformationForm = ({action,  data = null, userId, type, creditBalance, 
    }
 
 
-  const onTransformedHandler = async () => {
+  const onTransformedHandler = () => {
+    if (remainingCredits < 1 || !newTransformation) return
+    transformedLoadHandled.current = false
     setIsTransforming(true)
 
     setTransformationConfig(
@@ -179,25 +182,31 @@ const TransformationForm = ({action,  data = null, userId, type, creditBalance, 
 
     setNewTransformation(null)
 
-    startTransition(async () => {
-       await updateCredits(userId, creditFee)
-
-    }
-  )
   } 
 
-useEffect(() => {
-  if(image && (type === 'restore' || type === 'removeBackground')) {
-     setNewTransformation(transformationType.config)
+  const onTransformationSuccess = async (successful: boolean) => {
+    if (transformedLoadHandled.current) return
+    transformedLoadHandled.current = true
+    if (!successful) {
+      setNewTransformation(transformationType.config)
+      return
+    }
+    try {
+      const user = await chargeTransformationCredit()
+      setRemainingCredits(user.creditBalance)
+    } catch (error) {
+      toast({
+        title: "Unable to charge credit",
+        description: error instanceof Error ? error.message : "Please try again.",
+        className: "error-toast",
+      })
+    }
   }
-}, [image, transformationType.config, type])
-
-
 
   return (
       <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        {creditBalance < Math.abs (creditFee) && <InsufficientCreditsModal />}
+        {remainingCredits < Math.abs (creditFee) && <InsufficientCreditsModal />}
         <CustomField 
         control={form.control}
         name="title"
@@ -291,6 +300,11 @@ useEffect(() => {
             publicId={field.value}
             image={image}
             type={type}
+            onImageReady={() => {
+              if (type === 'restore' || type === 'removeBackground') {
+                setNewTransformation(transformationType.config)
+              }
+            }}
             
             />
           )} 
@@ -303,13 +317,14 @@ useEffect(() => {
             isTransforming={isTransforming}
             setIsTransforming={setIsTransforming}
             transformationConfig={transformationConfig}
+            onTransformationSuccess={onTransformationSuccess}
             />
 
         </div>
 
       <div className="flex flex-col gap-4">
         
-         <Button type="button" className="submit-button capitalize" disabled={isTransforming || newTransformation === null} 
+         <Button type="button" className="submit-button capitalize" disabled={isTransforming || newTransformation === null || remainingCredits < 1}
          onClick={onTransformedHandler}>{isTransforming ? 'Transforming...' : 'Apply Transformation'}</Button>
          <Button type="submit" className="submit-button capitalize" disabled={isSubmitting}>
           {isSubmitting ? 'Submitting.. ' : 'Save Image'}</Button>

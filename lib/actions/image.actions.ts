@@ -6,6 +6,7 @@ import { handleError } from "../utils";
 import User from "../database/models/user.model";
 import Image from "../database/models/image.model";
 import { redirect } from "next/navigation";
+import { auth } from "@clerk/nextjs/server";
 
 import { v2 as cloudinary } from 'cloudinary'
 
@@ -17,11 +18,12 @@ const populateUser = (query: any) => query.populate({
   })
 
 // ADD IMAGE
-export async function addImage({ image, userId, path }: AddImageParams) {
+export async function addImage({ image }: AddImageParams) {
     try {
+      const { userId: clerkId } = await auth();
+      if (!clerkId) throw new Error("Unauthorized");
       await connectToDatabase();
-  
-      const author = await User.findById(userId);
+      const author = await User.findOne({ clerkId });
   
       if (!author) {
         throw new Error("User not found");
@@ -32,7 +34,7 @@ export async function addImage({ image, userId, path }: AddImageParams) {
         author: author._id,
       })
   
-      revalidatePath(path);
+      revalidatePath("/");
   
       return JSON.parse(JSON.stringify(newImage));
     } catch (error) {
@@ -41,23 +43,38 @@ export async function addImage({ image, userId, path }: AddImageParams) {
   }
   
   // UPDATE IMAGE
-  export async function updateImage({ image, userId, path }: UpdateImageParams) {
+export async function updateImage({ image }: UpdateImageParams) {
     try {
+      const { userId: clerkId } = await auth();
+      if (!clerkId) throw new Error("Unauthorized");
       await connectToDatabase();
-  
+      const user = await User.findOne({ clerkId });
+      if (!user) throw new Error("User not found");
       const imageToUpdate = await Image.findById(image._id);
-  
-      if (!imageToUpdate || imageToUpdate.author.toHexString() !== userId) {
+      if (!imageToUpdate || imageToUpdate.author.toString() !== user._id.toString()) {
         throw new Error("Unauthorized or image not found");
       }
   
+      const safeImage = {
+        title: image.title,
+        publicId: image.publicId,
+        transformationType: image.transformationType,
+        width: image.width,
+        height: image.height,
+        config: image.config,
+        secureURL: image.secureURL,
+        transformationURL: image.transformationURL,
+        aspectRatio: image.aspectRatio,
+        prompt: image.prompt,
+        color: image.color,
+      };
       const updatedImage = await Image.findByIdAndUpdate(
         imageToUpdate._id,
-        image,
+        safeImage,
         { new: true }
       )
   
-      revalidatePath(path);
+      revalidatePath(`/transformations/${image._id}`);
   
       return JSON.parse(JSON.stringify(updatedImage));
     } catch (error) {
@@ -68,14 +85,17 @@ export async function addImage({ image, userId, path }: AddImageParams) {
   // DELETE IMAGE
   export async function deleteImage(imageId: string) {
     try {
+      const { userId: clerkId } = await auth();
+      if (!clerkId) throw new Error("Unauthorized");
       await connectToDatabase();
-  
-      await Image.findByIdAndDelete(imageId);
+      const user = await User.findOne({ clerkId });
+      if (!user) throw new Error("User not found");
+      const deleted = await Image.findOneAndDelete({ _id: imageId, author: user._id });
+      if (!deleted) throw new Error("Unauthorized or image not found");
     } catch (error) {
       handleError(error)
-    } finally{
-      redirect('/')
     }
+    redirect('/');
   }
 
   // GET IMAGE
@@ -159,23 +179,26 @@ export async function getAllImages({
 export async function getUserImages({
   limit = 9,
   page = 1,
-  userId,
 }: {
   limit?: number;
   page: number;
-  userId: string;
 }) {
   try {
+    const { userId: clerkId } = await auth();
+    if (!clerkId) throw new Error("Unauthorized");
     await connectToDatabase();
+
+    const user = await User.findOne({ clerkId });
+    if (!user) throw new Error("User not found");
 
     const skipAmount = (Number(page) - 1) * limit;
 
-    const images = await populateUser(Image.find({ author: userId }))
+    const images = await populateUser(Image.find({ author: user._id }))
       .sort({ updatedAt: -1 })
       .skip(skipAmount)
       .limit(limit);
 
-    const totalImages = await Image.find({ author: userId }).countDocuments();
+    const totalImages = await Image.find({ author: user._id }).countDocuments();
 
     return {
       data: JSON.parse(JSON.stringify(images)),

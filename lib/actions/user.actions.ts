@@ -1,27 +1,16 @@
 "use server"
 
-import { revalidatePath } from "next/cache";
+import { auth } from "@clerk/nextjs/server";
 
 import User from "../database/models/user.model";
 import { connectToDatabase } from "../database/mongoose";
 import { handleError } from "../utils";
 
-// CREATE
-export async function createUser(user: CreateUserParams) {
-  try {
-    await connectToDatabase();
-
-    const newUser = await User.create(user);
-
-    return JSON.parse(JSON.stringify(newUser));
-  } catch (error) {
-    handleError(error);
-  }
-}
-
 // READ
-export async function getUserById(userId: string) {
+export async function getUserById() {
   try {
+    const { userId } = await auth();
+    if (!userId) throw new Error("Unauthorized");
     await connectToDatabase();
 
     const user = await User.findOne({ clerkId: userId });
@@ -34,53 +23,16 @@ export async function getUserById(userId: string) {
   }
 }
 
-// UPDATE
-export async function updateUser(clerkId: string, user: UpdateUserParams) {
+// Charge one credit for a transformation that has loaded successfully.
+export async function chargeTransformationCredit() {
   try {
-    await connectToDatabase();
-
-    const updatedUser = await User.findOneAndUpdate({ clerkId }, user, {
-      new: true,
-    });
-
-    if (!updatedUser) throw new Error("User update failed");
-    
-    return JSON.parse(JSON.stringify(updatedUser));
-  } catch (error) {
-    handleError(error);
-  }
-}
-
-// DELETE
-export async function deleteUser(clerkId: string) {
-  try {
-    await connectToDatabase();
-
-    // Find user to delete
-    const userToDelete = await User.findOne({ clerkId });
-
-    if (!userToDelete) {
-      throw new Error("User not found");
-    }
-
-    // Delete user
-    const deletedUser = await User.findByIdAndDelete(userToDelete._id);
-    revalidatePath("/");
-
-    return deletedUser ? JSON.parse(JSON.stringify(deletedUser)) : null;
-  } catch (error) {
-    handleError(error);
-  }
-}
-
-// USE CREDITS
-export async function updateCredits(userId: string, creditFee: number) {
-  try {
+    const { userId: clerkId } = await auth();
+    if (!clerkId) throw new Error("Unauthorized");
     await connectToDatabase();
 
     const updatedUserCredits = await User.findOneAndUpdate(
-      { _id: userId },
-      { $inc: { creditBalance: creditFee }},
+      { clerkId, creditBalance: { $gt: 0 } },
+      { $inc: { creditBalance: -1 } },
       { new: true }
     )
 

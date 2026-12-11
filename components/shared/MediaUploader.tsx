@@ -12,6 +12,7 @@ type MediaUploaderProps = {
     publicId: string;
     image: any;
     type: string;
+    onImageReady?: () => void;
 
 }
 
@@ -20,7 +21,8 @@ const MediaUploader = ({
     setImage,
     image,
     publicId,
-    type
+    type,
+    onImageReady,
 }: MediaUploaderProps) => {
     const { toast } = useToast()
 
@@ -35,10 +37,11 @@ const MediaUploader = ({
         }))
 
         onValueChange(result?.info?.public_id)
+        onImageReady?.()
 
         toast({
             title: 'Image uploaded successfully',
-            description: '1 credit used from account',
+            description: 'Your image is ready to transform',
             duration: 5000,
             className: 'success-toast'
         })

@@ -6,14 +6,19 @@ import { auth } from '@clerk/nextjs/server';
 import { transform } from 'next/dist/build/swc'
 import { redirect } from 'next/navigation';
 
-const AddTransformationTypePage = async ({ params: {type } } : SearchParamProps) => {
+const AddTransformationTypePage = async (props: SearchParamProps) => {
+  const params = await props.params;
 
-  const { userId } = auth();
+  const {
+    type
+  } = params;
+
+  const { userId } = await auth();
   const transformation = transformationTypes[type];
 
   if(!userId) redirect('/sign-in')
 
-  const user = await getUserById(userId);
+  const user = await getUserById();
 
   return (
     <>
@@ -24,7 +29,6 @@ const AddTransformationTypePage = async ({ params: {type } } : SearchParamProps)
     <section className="mt-10">
         <TransformationForm 
       action="Add"
-      userId={user._id}
       type={transformation.type as TransformationTypeKey}
       creditBalance={user.creditBalance}
       />

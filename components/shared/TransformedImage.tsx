@@ -6,7 +6,7 @@ import { PlaceholderValue } from 'next/dist/shared/lib/get-img-props'
 import Image from 'next/image'
 import React from 'react'
 
-const TransformedImage = ({image, type, title, transformationConfig, isTransforming, setIsTransforming 
+const TransformedImage = ({image, type, title, transformationConfig, isTransforming, setIsTransforming, onTransformationSuccess
     , hasDownload= false }: TransformedImageProps) => {
 
         const downloadHandler = (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
@@ -54,11 +54,14 @@ const TransformedImage = ({image, type, title, transformationConfig, isTransform
                 placeholder={dataUrl as PlaceholderValue}
                 className="transformed-image"
                 onLoad={() => {
-                    setIsTransforming && setIsTransforming
-                    (false);
+                    if (isTransforming) {
+                      onTransformationSuccess?.(true);
+                      setIsTransforming?.(false);
+                    }
                 }}
                 onError={() => {
                     debounce(() => {
+                      if (isTransforming) onTransformationSuccess?.(false);
                       setIsTransforming && setIsTransforming(false);
                     }, 8000)()
                   }}

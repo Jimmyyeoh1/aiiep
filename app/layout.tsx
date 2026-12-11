@@ -3,6 +3,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ClerkProvider, SignInButton,SignedIn,SignedOut,UserButton } from "@clerk/nextjs";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const   IBMPLex = IBM_Plex_Sans({ 
   subsets: ["latin"],
@@ -25,6 +26,7 @@ export default function RootLayout(
       <html lang="en">
         <body className={cn("font-IBMPlex antialiased",IBMPLex.variable)}>
           {children}
+          <SpeedInsights />
           </body>
       </html>
     </ClerkProvider>
